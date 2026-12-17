@@ -1,0 +1,16 @@
+/Project/build/
+/Project/out/
+.vs/
+.vscode/
+*.user
+*.suo
+*.log
+*.ini
+*.bin
+*.pfx
+*.p12
+*.key
+.env
+.env.*
+Thumbs.db
+Desktop.ini
