@@ -1,0 +1,36 @@
+name: Record a continuous Windows desktop session
+on:
+  push:
+    branches: [demo/windows-pet-4]
+    paths: ['screen/**', '.github/workflows/desktop-take.yml']
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: windows-2022
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile original desktop pet
+        shell: powershell
+        run: ./Project/Build.ps1
+      - name: Prepare FFmpeg and check system fonts
+        run: |
+          python -m pip install --disable-pip-version-check --only-binary=:all: imageio-ffmpeg==0.6.0 Pillow
+          Get-ChildItem C:\Windows\Fonts\msyh*,C:\Windows\Fonts\simsun*,C:\Windows\Fonts\msjh* | Select-Object Name
+      - name: Run program and record the entire screen
+        env:
+          PYTHONUTF8: '1'
+        run: python -u screen/desktop.py
+      - name: Validate full recording
+        if: always()
+        run: python screen/verify.py
+      - name: Desktop video
+        uses: actions/upload-artifact@v7
+        with:
+          path: Desktop.mp4
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
