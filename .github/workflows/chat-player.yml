@@ -1,0 +1,32 @@
+name: Prepare a small offline copy for viewing in chat
+on:
+  push:
+    branches: [demo/windows-pet-4]
+    paths: [.github/workflows/chat-player.yml]
+permissions: {}
+jobs:
+  preview:
+    if: github.repository == 'lsmn755-hue/XiaoShaLong' && github.event.before == '1634af5a9695df5fbbbe8443adcc648059505318'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Verify recording and prepare web previews
+        run: |
+          echo '1e9b0e5ad5965bb3c5a1d795e69b819785606fbe440bbf87347f82e2684f458d  Desktop.mp4' | sha256sum --check
+          python -m pip install --disable-pip-version-check --only-binary=:all: imageio-ffmpeg==0.6.0
+          ff="$(python -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')"
+          for crf in 27 30 33 36; do
+            "$ff" -loglevel error -y -i Desktop.mp4 -an -vf 'fps=12,scale=480:360:flags=lanczos' -c:v libx264 -pix_fmt yuv420p -preset slow -crf "$crf" -movflags +faststart Player.mp4
+            if [ "$(stat -c%s Player.mp4)" -lt 185000 ]; then break; fi
+          done
+          "$ff" -loglevel error -y -ss 12.6 -i Desktop.mp4 -vf 'scale=400:300' -frames:v 1 -q:v 7 Still.jpg
+          "$ff" -v error -xerror -i Player.mp4 -f null -
+          ls -l Player.mp4 Still.jpg
+          base64 -w 1000 Player.mp4 | sed 's/^/MOVIE:/'
+          base64 -w 1000 Still.jpg | sed 's/^/STILL:/'
