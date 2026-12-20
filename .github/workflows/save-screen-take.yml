@@ -1,0 +1,35 @@
+name: Save the verified screen recording on its own branch
+on:
+  push:
+    branches: [demo/windows-pet-4]
+    paths: [.github/workflows/save-screen-take.yml]
+permissions: {}
+jobs:
+  save:
+    if: github.repository == 'lsmn755-hue/XiaoShaLong' && github.event.before == '0f73749a0166cf4d63b4c90c11bb08989462883b'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: Desktop.mp4
+          github-token: ${{ github.token }}
+          run-id: 50573980569
+          path: reviewed
+      - name: Confirm exact MP4 from the reviewed capture
+        working-directory: reviewed
+        run: echo '1e9b0e5ad5965bb3c5a1d795e69b819785606fbe440bbf87347f82e2684f458d  Desktop.mp4' | sha256sum --check
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          path: demo
+      - name: Keep the verified MP4 off the main branch
+        working-directory: demo
+        run: |
+          cp ../reviewed/Desktop.mp4 .
+          git add -f -- Desktop.mp4
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Keep verified continuous Windows desktop screen recording on the recording branch"
+          git push origin HEAD:refs/heads/demo/windows-pet-4
