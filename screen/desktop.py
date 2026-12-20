@@ -75,6 +75,7 @@ def control(h,x,y):
 def button(h,x,y,delay):
     click(*control(h,x,y),h);sleep(delay)
 def key(code):
+    if u.GetForegroundWindow()!=actor: u.SetForegroundWindow(actor);sleep(.15)
     if u.GetForegroundWindow()!=actor:raise RuntimeError("Pet must be in foreground")
     u.keybd_event(code,0,0,0);sleep(.055);u.keybd_event(code,0,2,0)
 def head(big):
@@ -103,8 +104,10 @@ try:
     sleep(.35)
     print("Panel",rect(panel),"pet",rect(actor),flush=True)
     button(panel,471,381,.35)
+    # The always-on-top pet can cover the wardrobe on a 1024px display.
+    button(panel,762,258,.32)
     ff=imageio_ffmpeg.get_ffmpeg_exe()
-    cap=[ff,'-y','-hide_banner','-loglevel','error','-f','gdigrab','-framerate','30','-draw_mouse','1','-video_size',f'{W//2*2}x{H//2*2}','-i','desktop','-c:v','libx264','-crf','15','-pix_fmt','yuv420p','-preset','ultrafast','-threads','3','-t','42','Desktop.mp4']
+    cap=[ff,'-y','-hide_banner','-loglevel','error','-f','gdigrab','-framerate','30','-draw_mouse','1','-video_size',f'{W//2*2}x{H//2*2}','-i','desktop','-c:v','libx264','-crf','17','-pix_fmt','yuv420p','-preset','veryfast','-threads','3','-t','42','Desktop.mp4']
     rec=sp.Popen(cap,stdin=sp.PIPE)
     t0=time.monotonic()
     sleep(1.2)
@@ -119,13 +122,19 @@ try:
     button(closet,604,350,.88)
     frame('Hoodie')
     button(closet,766,164,.94)
-    button(closet,775,497,.88)
+    tx,ty=control(closet,775,497)
+    if u.GetAncestor(u.WindowFromPoint(w.POINT(tx,ty)),2)==closet:
+        button(closet,775,497,.88)
+    elif u.GetForegroundWindow()==closet:
+        u.keybd_event(13,0,0,0);sleep(.09);u.keybd_event(13,0,2,0);sleep(.8)
+    else:raise RuntimeError("The wardrobe is not active")
     if visible('换装'):raise RuntimeError('Outfit not applied')
     frame('Close the panel')
     a,b=control(panel,815,0)
     click(a,b-14,panel)
     sleep(.55)
     if visible('控制中心'):raise RuntimeError('Control center did not close')
+    print("Pet bounds before interaction",rect(actor),flush=True)
     frame('Pet head click')
     click(*head(True),actor)
     sleep(1.6)
