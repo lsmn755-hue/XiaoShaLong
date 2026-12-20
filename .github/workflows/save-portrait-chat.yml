@@ -1,0 +1,35 @@
+name: Save the verified portrait chat edit on its own branch
+on:
+  push:
+    branches: [demo/windows-pet-4]
+    paths: [.github/workflows/save-portrait-chat.yml]
+permissions: {}
+jobs:
+  save:
+    if: github.repository == 'lsmn755-hue/XiaoShaLong' && github.event.before == 'fda74cf706a4a75dc52fa7c1d20ffa3311dcfceb'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: XiaoShaLong-Chat.mp4
+          github-token: ${{ github.token }}
+          run-id: 50576294452
+          path: reviewed
+      - name: Confirm exact MP4 from the reviewed capture
+        working-directory: reviewed
+        run: echo '02f86ba9339876114e8f8e56314fe2e36596772b09d469a6f5a4a682f5c4387d  XiaoShaLong-Chat.mp4' | sha256sum --check
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          path: demo
+      - name: Keep the verified MP4 off the main branch
+        working-directory: demo
+        run: |
+          cp ../reviewed/XiaoShaLong-Chat.mp4 .
+          git add -f -- XiaoShaLong-Chat.mp4
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Keep verified vertical chat edit on the recording branch"
+          git push origin HEAD:refs/heads/demo/windows-pet-4
