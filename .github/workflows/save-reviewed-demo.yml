@@ -1,0 +1,35 @@
+name: Save the reviewed Windows demo on its own branch
+on:
+  push:
+    branches: [demo/windows-pet-4]
+    paths: [.github/workflows/save-reviewed-demo.yml]
+permissions: {}
+jobs:
+  save:
+    if: github.repository == 'lsmn755-hue/XiaoShaLong' && github.event.before == 'a48ceab78b4a0eab4ced120c781eb103e21f29ae'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: XiaoShaLong-4.0-Windows-Demo.mp4
+          github-token: ${{ github.token }}
+          run-id: 50572766531
+          path: reviewed
+      - name: Confirm exact MP4 from the reviewed capture
+        working-directory: reviewed
+        run: echo '4a140cc08c283efb2e4b493bf7dbf7fabdb7c0baff03f0a6a9ab0cbdf1979aee  XiaoShaLong-4.0-Windows-Demo.mp4' | sha256sum --check
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          path: demo
+      - name: Keep the verified MP4 off the main branch
+        working-directory: demo
+        run: |
+          cp ../reviewed/XiaoShaLong-4.0-Windows-Demo.mp4 .
+          git add -f -- XiaoShaLong-4.0-Windows-Demo.mp4
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Keep verified 18-second desktop demo on the recording branch"
+          git push origin HEAD:refs/heads/demo/windows-pet-4
