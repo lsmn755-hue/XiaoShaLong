@@ -97,6 +97,11 @@ EnumProc=c.WINFUNCTYPE(w.BOOL,w.HWND,w.LPARAM)
 def minimize_console(h,unused):
     cls=c.create_unicode_buffer(140)
     u.GetClassNameW(w.HWND(h),cls,140)
+    title=c.create_unicode_buffer(140)
+    u.GetWindowTextW(w.HWND(h),title,140)
+    # A fresh VM sometimes shows a paging-file notice. Hide it without changing any settings.
+    if u.IsWindowVisible(h) and cls.value=='#32770' and title.value=='System Properties':
+        u.ShowWindowAsync(h,0)
     if u.IsWindowVisible(h) and cls.value in ('ConsoleWindowClass','CASCADIA_HOSTING_WINDOW_CLASS'):
         u.ShowWindowAsync(h,6)
     return 1
@@ -122,6 +127,8 @@ try:
     button(panel,762,258,.32)
     ff=imageio_ffmpeg.get_ffmpeg_exe()
     cap=[ff,'-y','-hide_banner','-loglevel','error','-f','gdigrab','-framerate','30','-draw_mouse','1','-video_size',f'{W//2*2}x{H//2*2}','-i','desktop','-c:v','libx264','-crf','17','-pix_fmt','yuv420p','-preset','veryfast','-threads','3','-t','42','Desktop.mp4']
+    u.EnumWindows(minimize_console,0)
+    sleep(.3)
     rec=sp.Popen(cap,stdin=sp.PIPE)
     t0=time.monotonic()
     sleep(1.2)
@@ -143,6 +150,7 @@ try:
         u.keybd_event(13,0,0,0);sleep(.09);u.keybd_event(13,0,2,0);sleep(.8)
     else:raise RuntimeError("The wardrobe is not active")
     if visible('换装'):raise RuntimeError('Outfit not applied')
+    u.EnumWindows(minimize_console,0)
     frame('Close the panel')
     a,b=control(panel,815,0)
     click(a,b-14,panel)
