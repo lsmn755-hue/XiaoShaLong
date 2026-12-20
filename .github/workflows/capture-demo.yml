@@ -2,7 +2,7 @@ name: Desktop companion window capture
 on:
   push:
     branches: [demo/windows-pet-4]
-    paths: ['capture/**']
+    paths: ['capture/**', 'demo-tools/**', '.github/workflows/capture-demo.yml']
 permissions:
   contents: read
 jobs:
@@ -14,7 +14,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Prepare video encoder
-        run: python -m pip install --disable-pip-version-check --only-binary=:all: imageio-ffmpeg==0.6.0 Pillow
+        run: >-
+          python -m pip install --disable-pip-version-check --only-binary=:all: imageio-ffmpeg==0.6.0 Pillow
       - name: Run desktop pet in a clean profile and capture its WPF windows
         shell: powershell
         run: ./capture/run.ps1
