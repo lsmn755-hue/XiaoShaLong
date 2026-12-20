@@ -90,6 +90,18 @@ def drag(x,y,x1,y1,win,duration):
     try:
         sleep(.09);move(x1,y1,duration);sleep(.17)
     finally:u.mouse_event(4,0,0,0,0)
+# Only work in the isolated test VM. Minimize console windows before recording.
+u.ShowWindowAsync.argtypes=[w.HWND,c.c_int]
+EnumProc=c.WINFUNCTYPE(w.BOOL,w.HWND,w.LPARAM)
+@EnumProc
+def minimize_console(h,unused):
+    cls=c.create_unicode_buffer(140)
+    u.GetClassNameW(w.HWND(h),cls,140)
+    if u.IsWindowVisible(h) and cls.value in ('ConsoleWindowClass','CASCADIA_HOSTING_WINDOW_CLASS'):
+        u.ShowWindowAsync(h,6)
+    return 1
+u.EnumWindows(minimize_console,0)
+sleep(.8)
 app=next(Path('Project/out').glob('*.exe'))
 pet=sp.Popen([str(app.resolve()),'--settings'])
 rec=None
@@ -101,6 +113,8 @@ try:
     x,y,r,b=rect(panel)
     u.SetWindowPos(w.HWND(panel),0,12,max(5,y),0,0,0x1|0x4)
     u.SetForegroundWindow(panel)
+    sleep(.35)
+    u.EnumWindows(minimize_console,0)
     sleep(.35)
     print("Panel",rect(panel),"pet",rect(actor),flush=True)
     button(panel,471,381,.35)
