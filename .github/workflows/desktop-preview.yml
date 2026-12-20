@@ -1,0 +1,34 @@
+name: Create a lightweight preview of Desktop.mp4
+on:
+  push:
+    branches: [demo/windows-pet-4]
+    paths: [.github/workflows/desktop-preview.yml]
+permissions: {}
+jobs:
+  preview:
+    if: github.repository == 'lsmn755-hue/XiaoShaLong' && github.event.before == 'c278534006d0a92c1592cfab82543f0a94ba7dca'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+      - name: Verify recording and prepare web previews
+        run: |
+          echo '1e9b0e5ad5965bb3c5a1d795e69b819785606fbe440bbf87347f82e2684f458d  Desktop.mp4' | sha256sum --check
+          python -m pip install --disable-pip-version-check --only-binary=:all: imageio-ffmpeg==0.6.0
+          ff="$(python -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')"
+          for crf in 23 26 29 32; do
+            "$ff" -loglevel error -y -i Desktop.mp4 -an -vf 'fps=20,scale=720:540:flags=lanczos' -c:v libx264 -pix_fmt yuv420p -preset medium -crf "$crf" -movflags +faststart Desktop-preview.mp4
+            if [ "$(stat -c%s Desktop-preview.mp4)" -lt 680000 ]; then break; fi
+          done
+          "$ff" -loglevel error -y -i Desktop.mp4 -filter_complex 'fps=8,scale=512:384:flags=lanczos,split[p][q];[p]palettegen=stats_mode=diff:max_colors=224[pal];[q][pal]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle' -loop 0 Desktop-preview.gif
+          "$ff" -loglevel error -y -ss 12.6 -i Desktop.mp4 -vf 'scale=640:480' -frames:v 1 -q:v 3 Desktop-preview.jpg
+          "$ff" -v error -xerror -i Desktop-preview.mp4 -f null -
+          "$ff" -v error -xerror -i Desktop-preview.gif -f null -
+          ls -l Desktop-preview.*
+          git add -f -- Desktop-preview.mp4 Desktop-preview.gif Desktop-preview.jpg
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Add inline playback formats of the uncut recording"
+          git push origin HEAD:refs/heads/demo/windows-pet-4
