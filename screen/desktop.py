@@ -90,6 +90,46 @@ def drag(x,y,x1,y1,win,duration):
     try:
         sleep(.09);move(x1,y1,duration);sleep(.17)
     finally:u.mouse_event(4,0,0,0,0)
+# Unicode keystrokes on the isolated runner, sent only to the active pet chat.
+class KEYBDINPUT(c.Structure):
+    _fields_ = [('wVk',w.WORD),('wScan',w.WORD),('dwFlags',w.DWORD),('time',w.DWORD),('dwExtraInfo',c.c_size_t)]
+class PAYLOAD(c.Union):
+    _fields_ = [('ki',KEYBDINPUT),('pad',c.c_byte*(32 if c.sizeof(c.c_void_p)==8 else 24))]
+class INPUT(c.Structure):
+    _fields_ = [('type',w.DWORD),('payload',PAYLOAD)]
+u.SendInput.argtypes=[w.UINT,c.POINTER(INPUT),c.c_int]
+def chat_key(h,vk):
+    if u.GetForegroundWindow()!=h:raise RuntimeError("Chat not focused")
+    u.keybd_event(vk,0,0,0);sleep(.05);u.keybd_event(vk,0,2,0)
+def write_text(h,msg,dt=.125):
+    for ch in msg:
+        if u.GetForegroundWindow()!=h:raise RuntimeError("Input lost focus")
+        events=(INPUT*2)()
+        for i,flags in enumerate((4,6)):
+            events[i].type=1
+            events[i].payload.ki=KEYBDINPUT(0,ord(ch),flags,0,0)
+        if u.SendInput(2,events,c.sizeof(INPUT))!=2:raise RuntimeError("Text entry failed")
+        sleep(dt)
+def chat_buttons(h):
+    p=w.POINT()
+    u.ClientToScreen(h,c.byref(p))
+    box=w.RECT()
+    u.GetClientRect(h,c.byref(box))
+    return (p.x+115,p.y+box.bottom-52),(p.x+box.right-44,p.y+box.bottom-52)
+def say(h,line,hold):
+    frame("Input "+line)
+    editor,send=chat_buttons(h)
+    click(*editor,h)
+    write_text(h,line)
+    sleep(.3)
+    click(*send,h)
+    frame("Sent "+line)
+    sleep(hold)
+def close_settings():
+    a,b=control(panel,815,0)
+    click(a,b-14,panel)
+    sleep(.45)
+    if visible('控制中心'):raise RuntimeError('Control center did not close')
 # Only work in the isolated test VM. Minimize console windows before recording.
 u.ShowWindowAsync.argtypes=[w.HWND,c.c_int]
 EnumProc=c.WINFUNCTYPE(w.BOOL,w.HWND,w.LPARAM)
@@ -126,13 +166,31 @@ try:
     # The always-on-top pet can cover the wardrobe on a 1024px display.
     button(panel,762,258,.32)
     ff=imageio_ffmpeg.get_ffmpeg_exe()
-    cap=[ff,'-y','-hide_banner','-loglevel','error','-f','gdigrab','-framerate','30','-draw_mouse','1','-video_size',f'{W//2*2}x{H//2*2}','-i','desktop','-c:v','libx264','-crf','17','-pix_fmt','yuv420p','-preset','veryfast','-threads','3','-t','42','Desktop.mp4']
+    cap=[ff,'-y','-hide_banner','-loglevel','error','-f','gdigrab','-framerate','30','-draw_mouse','1','-video_size',f'{W//2*2}x{H//2*2}','-i','desktop','-c:v','libx264','-crf','17','-pix_fmt','yuv420p','-preset','veryfast','-threads','3','-t','62','Desktop.mp4']
     u.EnumWindows(minimize_console,0)
     sleep(.3)
     rec=sp.Popen(cap,stdin=sp.PIPE)
     t0=time.monotonic()
-    sleep(1.2)
+    sleep(.72)
     if rec.poll() is not None:raise RuntimeError('gdigrab could not start')
+    frame('Open chat from the control center')
+    button(panel,429,116,.25)
+    chat=expect("聊天与记忆")
+    sleep(.28)
+    close_settings()
+    u.SetForegroundWindow(chat)
+    sleep(.35)
+    print('Chat window',rect(chat),'pet',rect(actor),flush=True)
+    say(chat,'我有个秘密',1.7)
+    say(chat,'你真可爱！',2.15)
+    say(chat,'记住，以后叫我大力',1.3)
+    say(chat,'我叫什么？',2.4)
+    chat_key(chat,27)
+    sleep(.38)
+    if visible("聊天与记忆"):raise RuntimeError("Chat still open")
+    key(0x71)
+    panel=expect("控制中心")
+    sleep(.52)
     frame('Switch to full size')
     button(panel,201,487,1.24)
     frame('Open the wardrobe')
@@ -152,10 +210,7 @@ try:
     if visible('换装'):raise RuntimeError('Outfit not applied')
     u.EnumWindows(minimize_console,0)
     frame('Close the panel')
-    a,b=control(panel,815,0)
-    click(a,b-14,panel)
-    sleep(.55)
-    if visible('控制中心'):raise RuntimeError('Control center did not close')
+    close_settings()
     print("Pet bounds before interaction",rect(actor),flush=True)
     frame('Pet head click')
     click(*head(True),actor)
@@ -167,10 +222,7 @@ try:
     if abs(rect(actor)[0]-old[0])<60:raise RuntimeError("The pet did not move")
     frame("Double click")
     click(*head(True),actor,twice=True);sleep(1.25)
-    frame('Type')
-    key(0x54)
     move(int(.29*W),int(.67*H))
-    sleep(1.9)
     frame('Walk')
     key(0x27)
     sleep(2.3)
