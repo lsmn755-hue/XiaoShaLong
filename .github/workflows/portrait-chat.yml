@@ -1,0 +1,30 @@
+name: Edit actual desktop recordings for vertical playback
+on:
+  push:
+    branches: [demo/windows-pet-4]
+    paths: ['portrait/**', '.github/workflows/portrait-chat.yml']
+permissions:
+  contents: read
+jobs:
+  cut:
+    runs-on: windows-2022
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Validate recordings and render the phone edit
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          if ((Get-FileHash Chat.mp4).Hash -ne '247d50b9742a74764ebc15e319a3819729a192e13f21ef3d6a56613a26e0c090') { throw 'Chat changed' }
+          if ((Get-FileHash LocalMemory.mp4).Hash -ne '07f3026979d290c9d7c275cae70ac8b5ad1c77252a6eee33ea42cae0f04eea11') { throw 'Memory take changed' }
+          python -m pip install --disable-pip-version-check --only-binary=:all: imageio-ffmpeg==0.6.0
+          python demo-tools/music.py
+          python -u portrait/cut.py
+      - uses: actions/upload-artifact@v7
+        with:
+          path: XiaoShaLong-Chat.mp4
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
